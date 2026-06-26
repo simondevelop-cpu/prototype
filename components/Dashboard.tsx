@@ -5,9 +5,8 @@ import CashflowChart from './CashflowChart';
 import TransactionsList from './TransactionsList';
 import FeedbackModal from './FeedbackModal';
 import CookieBanner from './CookieBanner';
-import BookingModal from './BookingModal';
-import BookingItem from './BookingItem';
 import SurveyModal from './SurveyModal';
+import PlanningTab from './PlanningTab';
 import { apiFetch } from '@/lib/api-client';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -59,12 +58,7 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
   const [transactionsLoading, setTransactionsLoading] = useState(true);
   const [hasLoadedTransactions, setHasLoadedTransactions] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
-  const [showBookingModal, setShowBookingModal] = useState(false);
   const [showSurveyModal, setShowSurveyModal] = useState(false);
-  const [selectedBookingSlot, setSelectedBookingSlot] = useState<{ date: string; time: string } | null>(null);
-  const [availableSlots, setAvailableSlots] = useState<Array<{ date: string; time: string }>>([]);
-  const [myBookings, setMyBookings] = useState<any[]>([]);
-  const [bookingsLoading, setBookingsLoading] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [cashflowFilter, setCashflowFilter] = useState<string | null>(null);
   const [dateRangeFilter, setDateRangeFilter] = useState<{ start: string; end: string } | null>(null);
@@ -111,14 +105,6 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
     setHasLoadedTransactions(false);
     setAllTransactions([]);
   }, [currentToken]);
-
-  // Fetch available slots and bookings when Schedule a chat tab is active
-  useEffect(() => {
-    if (activeTab === 'budget') {
-      fetchAvailableSlots();
-      fetchMyBookings();
-    }
-  }, [activeTab, currentToken]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -212,46 +198,6 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
       }
     } catch (err) {
       console.error('Error fetching categories:', err);
-    }
-  };
-
-  const fetchAvailableSlots = async () => {
-    setBookingsLoading(true);
-    try {
-      const response = await apiFetch('/api/bookings/available', {
-        method: 'GET',
-      }, onLogout);
-      
-      if (response.data) {
-        console.log('Fetched available slots:', response.data.availableSlots?.length || 0);
-        setAvailableSlots(response.data.availableSlots || []);
-      } else {
-        console.error('Failed to fetch available slots:', response.status, response.error);
-        setAvailableSlots([]);
-      }
-    } catch (err) {
-      console.error('Error fetching available slots:', err);
-      setAvailableSlots([]);
-    } finally {
-      setBookingsLoading(false);
-    }
-  };
-
-  const fetchMyBookings = async () => {
-    try {
-      const response = await apiFetch('/api/bookings/my-bookings', {
-        method: 'GET',
-      }, onLogout);
-      
-      if (response.data) {
-        setMyBookings(response.data.bookings || []);
-      } else {
-        console.error('Failed to fetch my bookings:', response.status, response.error);
-        setMyBookings([]);
-      }
-    } catch (err) {
-      console.error('Error fetching my bookings:', err);
-      setMyBookings([]);
     }
   };
 
@@ -468,7 +414,7 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
                   : 'border-transparent text-gray-600 hover:text-gray-900'
               }`}
             >
-              Schedule a chat
+              Planning
             </button>
             </div>
             <button
@@ -786,76 +732,12 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
         )}
 
         {activeTab === 'budget' && (
-          <div className="space-y-6">
-            <div className="text-center">
-              <h2 className="text-3xl font-bold text-gray-900 mb-2">Schedule a chat</h2>
-              <p className="text-gray-600">
-                Do you need any support with the App, some money therapy or just want to chat? Book a 20 minute chat with the team.
-              </p>
-            </div>
-
-            {/* My Bookings */}
-            {myBookings.length > 0 && (
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">My scheduled chats</h3>
-                <div className="space-y-3">
-                  {myBookings.map((booking: any) => (
-                    <BookingItem
-                      key={booking.id}
-                      booking={booking}
-                      token={currentToken}
-                      onUpdate={fetchMyBookings}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Available Slots */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-xl font-bold text-gray-900 mb-4">Available time slots</h3>
-              {bookingsLoading ? (
-                <div className="text-center py-8">
-                  <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto"></div>
-                  <p className="text-gray-600 mt-4">Loading available slots...</p>
-                </div>
-              ) : availableSlots.length === 0 ? (
-                <p className="text-gray-600 text-center py-8">No available slots at this time. Please check back later.</p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {availableSlots.slice(0, 30).map((slot, idx) => {
-                    const slotDate = dayjs(slot.date);
-                    const isPast = slotDate.isBefore(dayjs(), 'day') || (slotDate.isSame(dayjs(), 'day') && slot.time < dayjs().format('HH:mm'));
-                    const isBooked = myBookings.some((b: any) => b.date === slot.date && b.time === slot.time);
-                    
-                    return (
-                      <button
-                        key={idx}
-                        onClick={() => {
-                          if (!isPast && !isBooked) {
-                            setSelectedBookingSlot(slot);
-                            setShowBookingModal(true);
-                          }
-                        }}
-                        disabled={isPast || isBooked}
-                        className={`p-4 border rounded-lg text-left transition-colors ${
-                          isPast || isBooked
-                            ? 'bg-gray-100 border-gray-200 cursor-not-allowed opacity-50'
-                            : 'bg-white border-gray-300 hover:border-blue-500 hover:bg-blue-50'
-                        }`}
-                      >
-                        <p className="font-medium text-gray-900">
-                          {slotDate.format('ddd, MMM D')}
-                        </p>
-                        <p className="text-sm text-gray-600">{slot.time}</p>
-                        {isBooked && <p className="text-xs text-blue-600 mt-1">Already booked</p>}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+          <PlanningTab
+            userId={user?.id || user?.email}
+            summary={summary}
+            transactions={transactions}
+            loading={loading}
+          />
         )}
       </main>
 
@@ -867,23 +749,6 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
         token={currentToken}
         onOpenSurvey={() => setShowSurveyModal(true)}
       />
-
-      {/* Booking Modal */}
-      {selectedBookingSlot && (
-        <BookingModal
-          isOpen={showBookingModal}
-          onClose={() => {
-            setShowBookingModal(false);
-            setSelectedBookingSlot(null);
-            // Refresh slots and bookings after closing
-            fetchAvailableSlots();
-            fetchMyBookings();
-          }}
-          date={selectedBookingSlot.date}
-          time={selectedBookingSlot.time}
-          token={currentToken}
-        />
-      )}
 
       {/* Survey Modal */}
       <SurveyModal
